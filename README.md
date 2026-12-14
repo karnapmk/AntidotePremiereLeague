@@ -4,7 +4,7 @@ Scores, stats and the report card for the Antidote Premiere League.
 
 ## Files
 
-- `AntidoteScores.txt`: every round. One date block per table, in either format (`Name: 1, 3, -2` per player, or a line of names over a line of scores). `S` / `X` mean the player ended holding a syringe / toxin, worth −⌈n/2⌉. A 2-player game is dealt like a 3-player one, so it is scored like one: S/X is −2 and normalized stats divide by 3.
+- `AntidoteScores.txt`: every round. One date block per table, in either format (`Name: 1, 3, -2` per player, or a line of names over a line of scores). `S` / `X` mean the player ended holding a syringe / toxin, worth −⌈n/2⌉. A 2-player game is dealt like a 3-player one, so it is scored like one: S/X is −2 and normalized stats divide by 3. In the per-player format, lines may be different lengths (a knockout): a player with fewer scores sat out every round after their last one, and `-` marks a single round sat out mid-night. Each round is scored at the number of players actually in it.
 - `House Rules.txt`: the league's house rules.
 - `Antidote_score_stats.py`: reads the scores and writes `AntidoteStats.xlsx` and `Antidote Report Card.pdf`.
 - `league_extras.py`: the stats beyond the report card (see below), used by the script.

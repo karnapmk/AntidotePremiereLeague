@@ -102,6 +102,7 @@ STAT_COLUMNS = [
 
 DATE_RE = re.compile(r"^\d{1,2}/\d{1,2}/\d{2,4}$")
 END_CARDS = ("S", "X")  # syringe, toxin
+SAT_OUT = ("-", "_")  # per-player format: this player sat this round out
 SCORE_RE = re.compile(r"^([+-]?\d+|[SX])((?:[+-]\d+)*)$")
 # Names and scores in the round-per-line format may be split by commas, spaces or
 # both; a parenthesised adjustment like "(5 - 1)" stays one token.
@@ -301,27 +302,42 @@ def collect_rounds(sessions):
         # Both formats end up as one {name: (score, hand)} dict per round, in play order.
         session_rounds = list(session["rounds"])
         if players:
-            parsed = {}
-            for name, (lineno, tokens) in players.items():
-                games = []
-                for token in tokens:
-                    try:
-                        games.append(parse_score(token, len(players)))
-                    except ValueError as err:
-                        print(f"Line {lineno}: {err}")
-                parsed[name] = games
-            players = parsed
-            # A score that failed to parse leaves its player a round short, so it is
-            # caught here along with any genuinely missing score.
-            counts = {name: len(games) for name, games in players.items()}
+            # Uneven lines are a knockout (or someone sitting out): a player with fewer
+            # scores than the longest line sat out the rounds after their last one, and
+            # a '-' or '_' marks a round sat out mid-night. Each round is scored at its
+            # own table size, since S/X is worth -ceil(n/2) for the n actually playing.
+            tokens_by_name = {
+                name: [token.strip() for token in tokens]
+                for name, (_, tokens) in players.items()
+            }
+            longest = max(len(tokens) for tokens in tokens_by_name.values())
+            counts = {name: len(tokens) for name, tokens in tokens_by_name.items()}
             if len(set(counts.values())) != 1:
-                print(f"Error: {date} has uneven game counts {counts} -- "
-                      f"skipping its per-player lines")
-            else:
-                session_rounds += [
-                    {name: games[round_index] for name, games in players.items()}
-                    for round_index in range(next(iter(counts.values())))
-                ]
+                print(f"Note: {date} has uneven game counts {counts} -- treating "
+                      f"shorter lines as players knocked out / sitting out")
+            failed = False
+            for round_index in range(longest):
+                seated = {
+                    name: tokens[round_index]
+                    for name, tokens in tokens_by_name.items()
+                    if round_index < len(tokens) and tokens[round_index] not in SAT_OUT
+                }
+                entries = {}
+                for name, token in seated.items():
+                    try:
+                        entries[name] = parse_score(token, len(seated))
+                    except ValueError as err:
+                        print(f"Line {players[name][0]}: {err}")
+                        failed = True
+                if len(entries) < 2:
+                    print(f"Error: {date} round {round_index + 1} has fewer than 2 players")
+                    failed = True
+                session_rounds.append(entries)
+            if failed:
+                # A bad score would shift the table size or drop a player, so the whole
+                # block is dropped rather than half-counted.
+                print(f"Error: {date} -- skipping its per-player lines")
+                session_rounds = list(session["rounds"])
 
         for round_index, entries in enumerate(session_rounds):
             for name in entries:
